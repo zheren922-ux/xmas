@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>圣诞树 3D 实时渲染 · xmas.html</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden bg-gradient-to-b from-slate-950 via-[#071324] to-slate-950 text-slate-100 flex flex-col">
+
+  <!-- 顶部导航栏 -->
+  <header class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-slate-800/80 bg-slate-950/70 backdrop-blur z-10">
+    <div class="flex items-center gap-3">
+      <a href="index.html"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 transition">
+        <span>←</span>
+        <span>返回设置</span>
+      </a>
+      <div>
+        <h1 class="text-sm sm:text-base font-semibold text-white">🎄 圣诞树 3D 实时渲染</h1>
+        <p class="text-[11px] text-slate-400">按住画面左右拖拽可旋转角度</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="spinToggleBtn" type="button"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer">
+        ⏸ 暂停旋转
+      </button>
+      <button id="snowToggleBtn" type="button"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition cursor-pointer">
+        ❄️ 飘雪：开
+      </button>
+      <button id="cycleThemeBtn" type="button"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition cursor-pointer">
+        🎨 暖金经典
+      </button>
+    </div>
+  </header>
+
+  <!-- 全屏 Canvas 画布 -->
+  <main class="relative flex-1 w-full select-none">
+    <canvas id="treeCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('treeCanvas');
+    const ctx = canvas.getContext('2d');
+    const spinToggleBtn = document.getElementById('spinToggleBtn');
+    const snowToggleBtn = document.getElementById('snowToggleBtn');
+    const cycleThemeBtn = document.getElementById('cycleThemeBtn');
+
+    const THEMES = {
+      classic: {
+        name: '暖金经典',
+        leaves: ['#0f766e', '#10b981', '#059669', '#34d399'],
+        ornaments: ['#facc15', '#ef4444', '#fb923c', '#fef08a'],
+        star: '#fde047'
+      },
+      ice: {
+        name: '冰雪极光',
+        leaves: ['#0369a1', '#0ea5e9', '#38bdf8', '#7dd3fc'],
+        ornaments: ['#e0f2fe', '#a5f3fc', '#c084fc', '#ffffff'],
+        star: '#e0f2fe'
+      },
+      party: {
+        name: '霓虹派对',
+        leaves: ['#059669', '#14b8a6', '#4f46e5', '#10b981'],
+        ornaments: ['#f43f5e', '#d946ef', '#22d3ee', '#facc15'],
+        star: '#f472b6'
+      }
+    };
+    const THEME_KEYS = Object.keys(THEMES);
+
+    // 读取来自 index.html 的 URL 参数
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialDensity = Math.min(2000, Math.max(200, Number(urlParams.get('density')) || 900));
+    const initialTheme = THEMES[urlParams.get('theme')] ? urlParams.get('theme') : 'classic';
+    const initialSnow = urlParams.get('snow') !== '0';
+
+    const state = {
+      autoSpin: true,
+      snowEnabled: initialSnow,
+      theme: initialTheme,
+      density: initialDensity,
+      rotationY: 0,
+      isDragging: false,
+      lastMouseX: 0,
+      treePoints: [],
+      snowFlakes: []
+    };
+
+    function buildTreeGeometry() {
+      const points = [];
+      const count = state.density;
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      const treeHeight = 320;
+      const maxRadius = 135;
+
+      for (let i = 0; i < count; i++) {
+        const t = i / count;
+        const radius = Math.pow(t, 0.85) * maxRadius * (0.85 + 0.15 * Math.sin(t * 28));
+        const angle = i * goldenAngle;
+        const isOrnament = i % 11 === 0;
+        points.push({
+          type: isOrnament ? 'ornament' : 'leaf',
+          x: Math.cos(angle) * radius,
+          y: t * treeHeight - treeHeight * 0.55,
+          z: Math.sin(angle) * radius,
+          size: isOrnament ? 4.2 : 2.3 + Math.random() * 1.2,
+          colorIdx: i % 4,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      for (let i = 0; i < 100; i++) {
+        const t = i / 100;
+        const angle = i * 1.9;
+        const r = 16 + Math.random() * 4;
+        points.push({
+          type: 'trunk',
+          x: Math.cos(angle) * r,
+          y: treeHeight * 0.45 + t * 48,
+          z: Math.sin(angle) * r,
+          size: 2.8,
+          colorIdx: 0,
+          phase: 0
+        });
+      }
+
+      state.treePoints = points;
+    }
+
+    function buildSnow() {
+      state.snowFlakes = Array.from({ length: 100 }, () => ({
+        x: Math.random() * canvas.clientWidth,
+        y: Math.random() * canvas.clientHeight,
+        r: 1 + Math.random() * 2.2,
+        speedY: 0.6 + Math.random() * 1.1,
+        drift: (Math.random() - 0.5) * 0.5
+      }));
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildSnow();
+    }
+
+    function drawStar(cx, cy, spikes, outerR, innerR, color) {
+      let rot = (Math.PI / 2) * 3;
+      const step = Math.PI / spikes;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - outerR);
+      for (let i = 0; i < spikes; i++) {
+        ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+        rot += step;
+        ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+        rot += step;
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 20;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function renderFrame(timeMs) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      if (state.autoSpin && !state.isDragging) {
+        state.rotationY += 0.012;
+      }
+
+      const cosY = Math.cos(state.rotationY);
+      const sinY = Math.sin(state.rotationY);
+      const fov = 460;
+      const centerX = w / 2;
+      const centerY = h / 2 + 10;
+      const theme = THEMES[state.theme];
+
+      if (state.snowEnabled) {
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.75)';
+        for (const f of state.snowFlakes) {
+          f.y += f.speedY;
+          f.x += f.drift;
+          if (f.y > h) { f.y = -4; f.x = Math.random() * w; }
+          if (f.x > w) f.x = 0;
+          if (f.x < 0) f.x = w;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const projected = state.treePoints.map((p) => {
+        const rx = p.x * cosY - p.z * sinY;
+        const rz = p.x * sinY + p.z * cosY;
+        const scale = fov / (fov + rz + 260);
+        return {
+          ...p,
+          sx: centerX + rx * scale,
+          sy: centerY + p.y * scale,
+          rz,
+          scale
+        };
+      });
+      projected.sort((a, b) => b.rz - a.rz);
+
+      const tSec = timeMs * 0.003;
+      for (const p of projected) {
+        const r = Math.max(0.8, p.size * p.scale);
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
+
+        if (p.type === 'trunk') {
+          ctx.fillStyle = '#78350f';
+          ctx.fill();
+        } else if (p.type === 'leaf') {
+          ctx.fillStyle = theme.leaves[p.colorIdx];
+          ctx.globalAlpha = 0.88;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        } else {
+          const twinkle = 0.55 + 0.45 * Math.sin(tSec + p.phase);
+          const color = theme.ornaments[p.colorIdx];
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.globalAlpha = twinkle;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 10;
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      const topScale = fov / (fov + 260);
+      const starY = centerY - 320 * 0.58 * topScale;
+      drawStar(centerX, starY, 5, 14 * topScale, 6.5 * topScale, theme.star);
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    function syncControlLabels() {
+      spinToggleBtn.textContent = state.autoSpin ? '⏸ 暂停旋转' : '▶ 自动旋转';
+      snowToggleBtn.textContent = state.snowEnabled ? '❄️ 飘雪：开' : '❄️ 飘雪：关';
+      cycleThemeBtn.textContent = `🎨 ${THEMES[state.theme].name}`;
+    }
+
+    spinToggleBtn.addEventListener('click', () => {
+      state.autoSpin = !state.autoSpin;
+      syncControlLabels();
+    });
+
+    snowToggleBtn.addEventListener('click', () => {
+      state.snowEnabled = !state.snowEnabled;
+      syncControlLabels();
+    });
+
+    cycleThemeBtn.addEventListener('click', () => {
+      const nextIdx = (THEME_KEYS.indexOf(state.theme) + 1) % THEME_KEYS.length;
+      state.theme = THEME_KEYS[nextIdx];
+      syncControlLabels();
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      state.isDragging = true;
+      state.lastMouseX = e.clientX;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.isDragging) return;
+      const dx = e.clientX - state.lastMouseX;
+      state.lastMouseX = e.clientX;
+      state.rotationY += dx * 0.01;
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      state.isDragging = false;
+      if (canvas.hasPointerCapture(e.pointerId)) {
+        canvas.releasePointerCapture(e.pointerId);
+      }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('load', () => {
+      buildTreeGeometry();
+      resizeCanvas();
+      syncControlLabels();
+      requestAnimationFrame(renderFrame);
+    });
+  </script>
+</body>
+</html>
