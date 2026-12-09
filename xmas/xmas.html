@@ -15,7 +15,7 @@
 <body class="h-screen w-screen overflow-hidden bg-gradient-to-b from-slate-950 via-[#071324] to-slate-950 text-slate-100 flex flex-col">
 
   <!-- 顶部导航栏 -->
-  <header class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-slate-800/80 bg-slate-950/70 backdrop-blur z-10">
+  <header class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b border-slate-800/80 bg-slate-950/70 backdrop-blur z-10">
     <div class="flex items-center gap-3">
       <a href="index.html"
         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-700 text-slate-200 hover:bg-slate-800 transition">
@@ -28,7 +28,11 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="densityCycleBtn" type="button"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition cursor-pointer">
+        ✨ 粒子：2200
+      </button>
       <button id="spinToggleBtn" type="button"
         class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition cursor-pointer">
         ⏸ 暂停旋转
@@ -52,6 +56,7 @@
   <script>
     const canvas = document.getElementById('treeCanvas');
     const ctx = canvas.getContext('2d');
+    const densityCycleBtn = document.getElementById('densityCycleBtn');
     const spinToggleBtn = document.getElementById('spinToggleBtn');
     const snowToggleBtn = document.getElementById('snowToggleBtn');
     const cycleThemeBtn = document.getElementById('cycleThemeBtn');
@@ -59,28 +64,38 @@
     const THEMES = {
       classic: {
         name: '暖金经典',
-        leaves: ['#0f766e', '#10b981', '#059669', '#34d399'],
+        leaves: ['#065f46', '#0f766e', '#10b981', '#059669', '#34d399'],
         ornaments: ['#facc15', '#ef4444', '#fb923c', '#fef08a'],
+        garland: '#fde047',
+        baseGlow: 'rgba(52, 211, 153, 0.55)',
         star: '#fde047'
       },
       ice: {
         name: '冰雪极光',
-        leaves: ['#0369a1', '#0ea5e9', '#38bdf8', '#7dd3fc'],
+        leaves: ['#075985', '#0369a1', '#0ea5e9', '#38bdf8', '#7dd3fc'],
         ornaments: ['#e0f2fe', '#a5f3fc', '#c084fc', '#ffffff'],
+        garland: '#bae6fd',
+        baseGlow: 'rgba(56, 189, 248, 0.55)',
         star: '#e0f2fe'
       },
       party: {
         name: '霓虹派对',
-        leaves: ['#059669', '#14b8a6', '#4f46e5', '#10b981'],
+        leaves: ['#047857', '#059669', '#14b8a6', '#4f46e5', '#10b981'],
         ornaments: ['#f43f5e', '#d946ef', '#22d3ee', '#facc15'],
+        garland: '#f472b6',
+        baseGlow: 'rgba(217, 70, 239, 0.55)',
         star: '#f472b6'
       }
     };
     const THEME_KEYS = Object.keys(THEMES);
+    const DENSITY_PRESETS = [1500, 2200, 3200, 4500];
 
-    // 读取来自 index.html 的 URL 参数
+    // 读取来自 index.html 的 URL 参数，默认提升至 2200 粒子
     const urlParams = new URLSearchParams(window.location.search);
-    const initialDensity = Math.min(2000, Math.max(200, Number(urlParams.get('density')) || 900));
+    const rawDensity = Number(urlParams.get('density'));
+    const initialDensity = rawDensity
+      ? Math.min(5000, Math.max(400, rawDensity))
+      : 2200;
     const initialTheme = THEMES[urlParams.get('theme')] ? urlParams.get('theme') : 'classic';
     const initialSnow = urlParams.get('snow') !== '0';
 
@@ -100,37 +115,74 @@
       const points = [];
       const count = state.density;
       const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-      const treeHeight = 320;
-      const maxRadius = 135;
+      const treeHeight = 330;
+      const maxRadius = 145;
 
+      // 1. 高密度树冠松针与装饰彩灯
       for (let i = 0; i < count; i++) {
         const t = i / count;
-        const radius = Math.pow(t, 0.85) * maxRadius * (0.85 + 0.15 * Math.sin(t * 28));
+        const layerWave = 0.84 + 0.16 * Math.sin(t * 32);
+        const jitterR = (Math.random() - 0.5) * 10 * t;
+        const radius = Math.max(0, Math.pow(t, 0.85) * maxRadius * layerWave + jitterR);
         const angle = i * goldenAngle;
-        const isOrnament = i % 11 === 0;
+        const isOrnament = i % 13 === 0;
+
         points.push({
           type: isOrnament ? 'ornament' : 'leaf',
           x: Math.cos(angle) * radius,
-          y: t * treeHeight - treeHeight * 0.55,
+          y: t * treeHeight - treeHeight * 0.55 + (Math.random() - 0.5) * 4,
           z: Math.sin(angle) * radius,
-          size: isOrnament ? 4.2 : 2.3 + Math.random() * 1.2,
-          colorIdx: i % 4,
+          size: isOrnament ? 3.8 : 1.7 + Math.random() * 1.3,
+          colorIdx: i % 5,
           phase: Math.random() * Math.PI * 2
         });
       }
 
-      for (let i = 0; i < 100; i++) {
-        const t = i / 100;
+      // 2. 螺旋缠绕彩灯带 (Garland)
+      const garlandCount = Math.floor(count * 0.12);
+      for (let i = 0; i < garlandCount; i++) {
+        const t = i / garlandCount;
+        const radius = Math.pow(t, 0.85) * maxRadius * 1.03;
+        const angle = t * Math.PI * 14;
+        points.push({
+          type: 'garland',
+          x: Math.cos(angle) * radius,
+          y: t * treeHeight - treeHeight * 0.55,
+          z: Math.sin(angle) * radius,
+          size: 2.8,
+          colorIdx: 0,
+          phase: t * Math.PI * 6
+        });
+      }
+
+      // 3. 树干粒子
+      for (let i = 0; i < 160; i++) {
+        const t = i / 160;
         const angle = i * 1.9;
-        const r = 16 + Math.random() * 4;
+        const r = 14 + Math.random() * 6;
         points.push({
           type: 'trunk',
           x: Math.cos(angle) * r,
-          y: treeHeight * 0.45 + t * 48,
+          y: treeHeight * 0.45 + t * 50,
           z: Math.sin(angle) * r,
-          size: 2.8,
+          size: 2.5,
           colorIdx: 0,
           phase: 0
+        });
+      }
+
+      // 4. 树底星尘光环
+      for (let i = 0; i < 180; i++) {
+        const angle = (i / 180) * Math.PI * 2 + Math.random() * 0.1;
+        const r = 70 + Math.random() * 105;
+        points.push({
+          type: 'base',
+          x: Math.cos(angle) * r,
+          y: treeHeight * 0.45 + 50 + (Math.random() - 0.5) * 6,
+          z: Math.sin(angle) * r,
+          size: 1.4 + Math.random() * 1.4,
+          colorIdx: 0,
+          phase: Math.random() * Math.PI * 2
         });
       }
 
@@ -138,12 +190,13 @@
     }
 
     function buildSnow() {
-      state.snowFlakes = Array.from({ length: 100 }, () => ({
+      state.snowFlakes = Array.from({ length: 180 }, () => ({
         x: Math.random() * canvas.clientWidth,
         y: Math.random() * canvas.clientHeight,
-        r: 1 + Math.random() * 2.2,
-        speedY: 0.6 + Math.random() * 1.1,
-        drift: (Math.random() - 0.5) * 0.5
+        r: 0.8 + Math.random() * 2.4,
+        speedY: 0.5 + Math.random() * 1.3,
+        drift: (Math.random() - 0.5) * 0.6,
+        alpha: 0.35 + Math.random() * 0.55
       }));
     }
 
@@ -171,7 +224,7 @@
       ctx.closePath();
       ctx.fillStyle = color;
       ctx.shadowColor = color;
-      ctx.shadowBlur = 20;
+      ctx.shadowBlur = 24;
       ctx.fill();
       ctx.restore();
     }
@@ -182,34 +235,36 @@
       ctx.clearRect(0, 0, w, h);
 
       if (state.autoSpin && !state.isDragging) {
-        state.rotationY += 0.012;
+        state.rotationY += 0.011;
       }
 
       const cosY = Math.cos(state.rotationY);
       const sinY = Math.sin(state.rotationY);
-      const fov = 460;
+      const fov = 480;
       const centerX = w / 2;
-      const centerY = h / 2 + 10;
+      const centerY = h / 2 + 8;
       const theme = THEMES[state.theme];
 
+      // 飘雪
       if (state.snowEnabled) {
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.75)';
         for (const f of state.snowFlakes) {
           f.y += f.speedY;
           f.x += f.drift;
           if (f.y > h) { f.y = -4; f.x = Math.random() * w; }
           if (f.x > w) f.x = 0;
           if (f.x < 0) f.x = w;
+          ctx.fillStyle = `rgba(226, 232, 240, ${f.alpha})`;
           ctx.beginPath();
           ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
+      // 3D 投影与深度排序
       const projected = state.treePoints.map((p) => {
         const rx = p.x * cosY - p.z * sinY;
         const rz = p.x * sinY + p.z * cosY;
-        const scale = fov / (fov + rz + 260);
+        const scale = fov / (fov + rz + 270);
         return {
           ...p,
           sx: centerX + rx * scale,
@@ -222,7 +277,7 @@
 
       const tSec = timeMs * 0.003;
       for (const p of projected) {
-        const r = Math.max(0.8, p.size * p.scale);
+        const r = Math.max(0.7, p.size * p.scale);
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
 
@@ -234,9 +289,24 @@
           ctx.globalAlpha = 0.88;
           ctx.fill();
           ctx.globalAlpha = 1;
+        } else if (p.type === 'base') {
+          const pulse = 0.35 + 0.5 * Math.sin(tSec + p.phase);
+          ctx.fillStyle = theme.baseGlow;
+          ctx.globalAlpha = pulse;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        } else if (p.type === 'garland') {
+          const wave = 0.5 + 0.5 * Math.sin(tSec * 1.4 - p.phase);
+          ctx.save();
+          ctx.fillStyle = theme.garland;
+          ctx.globalAlpha = wave;
+          ctx.shadowColor = theme.garland;
+          ctx.shadowBlur = 8;
+          ctx.fill();
+          ctx.restore();
         } else {
           const twinkle = 0.55 + 0.45 * Math.sin(tSec + p.phase);
-          const color = theme.ornaments[p.colorIdx];
+          const color = theme.ornaments[p.colorIdx % theme.ornaments.length];
           ctx.save();
           ctx.fillStyle = color;
           ctx.globalAlpha = twinkle;
@@ -247,18 +317,26 @@
         }
       }
 
-      const topScale = fov / (fov + 260);
-      const starY = centerY - 320 * 0.58 * topScale;
-      drawStar(centerX, starY, 5, 14 * topScale, 6.5 * topScale, theme.star);
+      const topScale = fov / (fov + 270);
+      const starY = centerY - 330 * 0.58 * topScale;
+      drawStar(centerX, starY, 5, 14.5 * topScale, 6.5 * topScale, theme.star);
 
       requestAnimationFrame(renderFrame);
     }
 
     function syncControlLabels() {
+      densityCycleBtn.textContent = `✨ 粒子：${state.density}`;
       spinToggleBtn.textContent = state.autoSpin ? '⏸ 暂停旋转' : '▶ 自动旋转';
       snowToggleBtn.textContent = state.snowEnabled ? '❄️ 飘雪：开' : '❄️ 飘雪：关';
       cycleThemeBtn.textContent = `🎨 ${THEMES[state.theme].name}`;
     }
+
+    densityCycleBtn.addEventListener('click', () => {
+      const idx = DENSITY_PRESETS.indexOf(state.density);
+      state.density = DENSITY_PRESETS[(idx + 1) % DENSITY_PRESETS.length];
+      buildTreeGeometry();
+      syncControlLabels();
+    });
 
     spinToggleBtn.addEventListener('click', () => {
       state.autoSpin = !state.autoSpin;
