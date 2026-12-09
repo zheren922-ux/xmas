@@ -3,35 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>代码圣诞树 · 弹窗渲染原型</title>
+  <title>代码圣诞树 · 参数设置</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     body {
       font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    @keyframes modalIn {
-      from { opacity: 0; transform: scale(0.94) translateY(10px); }
-      to { opacity: 1; transform: scale(1) translateY(0); }
-    }
-    .modal-animate {
-      animation: modalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
   </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6">
-
-  <!-- 主界面卡片 -->
   <main class="w-full max-w-2xl bg-slate-900/80 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8 backdrop-blur">
     <div class="flex items-center justify-between gap-4 mb-6">
       <div>
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-2">
-          <span>🎄</span> 3D 粒子圣诞树原型
+          <span>🎄</span> 3D 粒子圣诞树
         </span>
-        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">代码圣诞树 · 弹窗渲染模型</h1>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">代码圣诞树 · 参数设置</h1>
       </div>
       <button
-        id="openModalBtn"
+        id="renderBtn"
         type="button"
         class="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-semibold text-sm sm:text-base shadow-lg shadow-emerald-500/25 transition active:scale-95 cursor-pointer"
       >
@@ -41,11 +32,10 @@
     </div>
 
     <p class="text-sm text-slate-400 leading-relaxed mb-6">
-      点击右上角 <strong class="text-slate-200">「渲染圣诞树」</strong> 按钮，即可弹出独立的 Canvas 渲染弹窗。你可以在弹窗内拖拽旋转视角、切换灯光主题或调整参数。
+      配置好参数后，点击右上角 <strong class="text-slate-200">「渲染圣诞树」</strong> 按钮，将带着当前参数跳转到 <code class="text-emerald-400">xmas.html</code> 页面进行全屏 3D 渲染。
     </p>
 
-    <!-- 预设参数区 -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
         <label for="densityRange" class="flex justify-between text-xs font-medium text-slate-300 mb-2">
           <span>树冠粒子密度</span>
@@ -74,43 +64,27 @@
         </label>
       </div>
     </div>
+  </main>
 
-    <!-- 原型结构说明 -->
-    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">核心实现模型（3 个模块）</h2>
-        <button id="toggleCodeBtn" type="button"
-          class="text-xs text-emerald-400 hover:text-emerald-300 font-medium cursor-pointer">
-          展开核心伪代码
-        </button>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-300">
-        <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800/80">
-          <div class="font-semibold text-white mb-1">1. 触发与弹窗层</div>
-          <p class="text-slate-400">按钮点击切换 Modal 显隐，支持 ESC 键与遮罩层关闭。</p>
-        </div>
-        <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800/80">
-          <div class="font-semibold text-white mb-1">2. 3D 螺旋树体模型</div>
-          <p class="text-slate-400">圆锥螺旋坐标生成树叶、彩灯与树顶五角星，经透视投影绘制。</p>
-        </div>
-        <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800/80">
-          <div class="font-semibold text-white mb-1">3. 渲染循环管理</div>
-          <p class="text-slate-400">打开弹窗启动 <code class="text-emerald-400">requestAnimationFrame</code>，关闭时立即销毁释放。</p>
-        </div>
-      </div>
+  <script>
+    const densityRange = document.getElementById('densityRange');
+    const densityVal = document.getElementById('densityVal');
+    const themeSelect = document.getElementById('themeSelect');
+    const snowCheckbox = document.getElementById('snowCheckbox');
+    const renderBtn = document.getElementById('renderBtn');
 
-      <pre id="codePreview" class="hidden mt-4 p-3 rounded-lg bg-slate-900 border border-slate-800 text-[11px] leading-relaxed text-emerald-300 overflow-x-auto"><code>// 1. 圣诞树螺旋坐标生成公式
-for (let i = 0; i &lt; count; i++) {
-  const t = i / count;                 // 0 (树顶) -> 1 (树底)
-  const radius = t * maxRadius;        // 半径随高度线性增大
-  const angle = i * goldenAngle;       // 黄金角螺旋分布
-  points.push({
-    x: Math.cos(angle) * radius,
-    y: (t - 0.5) * treeHeight,
-    z: Math.sin(angle) * radius
-  });
-}
+    densityRange.addEventListener('input', (e) => {
+      densityVal.textContent = e.target.value;
+    });
 
-// 2. 弹窗控制：打开时启动渲染，关闭时取消帧循环
-openBtn.onclick = () =&gt; { modal.show(); startRenderLoop(); };
-closeBtn
+    renderBtn.addEventListener('click', () => {
+      const params = new URLSearchParams({
+        density: densityRange.value,
+        theme: themeSelect.value,
+        snow: snowCheckbox.checked ? '1' : '0'
+      });
+      window.location.href = `xmas.html?${params.toString()}`;
+    });
+  </script>
+</body>
+</html>
